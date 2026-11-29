@@ -1,21 +1,73 @@
 import asyncio
+import csv
+import json
+import re
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import parse_qs, quote_plus, urlparse
 
-from playwright.async_api import async_playwright
+from playwright.async_api import Response, async_playwright
 
-PROFILE = Path(__file__).resolve().parent / "zepto"
-NEEDED = ("aws-waf-token", "XSRF-TOKEN", "csrfSecret", "device_id", "session_id")
-# cookies that we want to actually capture and store to later send request to zepto server.
+from helper_function import set_location
 
-storeIds = ["796c71f3-568e-4d6d-8767-87285ad4f23a" , "93891814-819c-4e05-95a9-48ba1696f039" , "3123bc8b-6f8b-4eab-828e-5715162320e5"]
-# storeIds are the ids of the stores to be scraped. store ids are in this order [ Koramangala 5th Block , Whitefield , Yelhanka Newtown ]
-# Got these store ids from analyzing the network requests and finding the store ids in the url.
+PROFILE = Path(__file__).resolve().parent / "zepto-profile"
+OUT = Path(__file__).resolve().parent / "results"
+CSV_PATH = OUT / "products.csv"
 
-products = ["protein bar", "peanut butter", "greek yogurt", "cold coffee", "energy drink", "dark chocolate", "muesli", "ice cream", "chips", "paneer"]
-# products are the products to be scraped. products are in this order [protein bar, peanut butter, greek yogurt, cold coffee, energy drink, dark chocolate, muesli, ice cream, chips, paneer]
+COLUMNS = [
+    "locality",
+    "keyword",
+    "position",
+    "product",
+    "brand",
+    "sponsored",
+    "price",
+    "in stock",
+    "units available",
+    "store_id",
+    "crawled_at",
+]
+
+LOCATIONS = [
+    {
+        "area": "Koramangala 5th Block",
+        "search": "Koramangala 5th Block, 560095",
+    },
+    {
+        "area": "Whitefield",
+        "search": "Whitefield (ITPL Main Road), 560066",
+    },
+    {
+        "area": "Yelahanka New Town",
+        "search": "Yelahanka New Town, 560064",
+    },
+]
+
+PRODUCTS = [
+    "protein bar",
+    "peanut butter",
+    "greek yogurt",
+    "cold coffee",
+    "energy drink",
+    "dark chocolate",
+    "muesli",
+    "ice cream",
+    "chips",
+    "paneer",
+]
+
+SEARCH_ENDPOINTS = (
+    "search-federator-service/api/v1/search",
+    "user-search-service/api/v3/search",
+)
+    
 
 
 async def main() -> None:
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    with CSV_PATH.open("w", newline="", encoding="utf-8-sig") as handle:
+        csv.DictWriter(handle, fieldnames=COLUMNS).writeheader()
     async with async_playwright() as playwright:
         context = await playwright.chromium.launch_persistent_context(
             str(PROFILE),
@@ -26,22 +78,10 @@ async def main() -> None:
         )
         page = context.pages[0] if context.pages else await context.new_page()
         await page.goto("https://www.zepto.com/", wait_until="domcontentloaded", timeout=60_000)
+        await set_location(page, LOCATIONS[0])
+        await context.close()
 
-        
-        found = set()
-        for _ in range(10): # 10 because we want to wait for all the cookies to be set .
-            found = {cookie["name"] for cookie in await context.cookies()}
-            print(found)  # prints all cookies present in the browser  contains "aws-waf-token", "XSRF-TOKEN", "csrfSecret", "device_id", "session_id".
-            #if all the cookies are present in the browser, then break the loop
-            
-            if all(name in found for name in NEEDED):
-                break
-            await page.wait_for_timeout(500)
-        
-        for name in NEEDED:
-            print(f"  {name}: {'present' if name in found else 'MISSING'}")
-        print("Chrome is open. Close the window when you are done.")
-        await asyncio.Event().wait()
+
 
 
 if __name__ == "__main__":
