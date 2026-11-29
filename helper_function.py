@@ -1,0 +1,16 @@
+async def set_location(page, location: dict[str,str]) -> None:
+    search_location = page.locator('select[placeholder="Select Location"]')
+    await page.get_by_text("Select Location").click()
+    print("clicked Select Location")
+    await page.wait_for_timeout(3000)
+    field = page.locator("[role='dialog'] input[placeholder='Search a new address']")
+    
+    await field.wait_for(state="visible", timeout=8000)
+    await field.fill(location["search"])
+    print("filled search a new address")
+    await page.wait_for_timeout(3000)
+    suggestion = page.locator("[role='dialog'] [data-testid= 'address-search-item']")
+    await suggestion.first.wait_for(state="visible", timeout=8000)
+    await suggestion.first.click()
+    print("clicked first suggestion")
+    await page.wait_for_timeout(3000)
