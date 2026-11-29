@@ -1,7 +1,9 @@
 async def set_location(page, location: dict[str,str]) -> None:
-    search_location = page.locator('select[placeholder="Select Location"]')
-    await page.get_by_text("Select Location").click()
-    print("clicked Select Location")
+    address_button = page.locator("button:has([data-testid='user-address'])")
+    await address_button.wait_for(state="visible", timeout=15000)
+    print((await address_button.inner_text()).strip())
+    await address_button.click()
+    print("clicked address button")
     await page.wait_for_timeout(3000)
     field = page.locator("[role='dialog'] input[placeholder='Search a new address']")
     
@@ -14,3 +16,8 @@ async def set_location(page, location: dict[str,str]) -> None:
     await suggestion.first.click()
     print("clicked first suggestion")
     await page.wait_for_timeout(3000)
+
+async def search_products(page, product: str) -> None:
+    await page.goto(f"https://www.zepto.com/search?query={product}", wait_until="domcontentloaded", timeout=60_000)
+    print(f"Searching for {product}")
+    await page.wait_for_timeout(10_000)

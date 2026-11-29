@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote_plus, urlparse
 
 from playwright.async_api import Response, async_playwright
 
-from helper_function import set_location
+from helper_function import set_location, search_products
 
 PROFILE = Path(__file__).resolve().parent / "zepto-profile"
 OUT = Path(__file__).resolve().parent / "results"
@@ -56,15 +56,8 @@ PRODUCTS = [
     "paneer",
 ]
 
-SEARCH_ENDPOINTS = (
-    "search-federator-service/api/v1/search",
-    "user-search-service/api/v3/search",
-)
-    
-
 
 async def main() -> None:
-
     OUT.mkdir(parents=True, exist_ok=True)
     with CSV_PATH.open("w", newline="", encoding="utf-8-sig") as handle:
         csv.DictWriter(handle, fieldnames=COLUMNS).writeheader()
@@ -79,6 +72,9 @@ async def main() -> None:
         page = context.pages[0] if context.pages else await context.new_page()
         await page.goto("https://www.zepto.com/", wait_until="domcontentloaded", timeout=60_000)
         await set_location(page, LOCATIONS[0])
+        await search_products(page, PRODUCTS[0])
+
+
         await context.close()
 
 
