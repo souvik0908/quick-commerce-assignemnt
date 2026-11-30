@@ -1,4 +1,4 @@
-# Part 2 — QuickShelf pipeline
+# Part 2
 
 Part 1 (the Zepto CSV) is separate and is not read by this pipeline.
 
