@@ -57,3 +57,79 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     return conn
 
+
+def init(conn: sqlite3.Connection) -> None:
+    conn.executescript(SCHEMA)
+    conn.commit()
+
+
+def save_dimensions(conn: sqlite3.Connection, stores: list[dict], keywords: list[dict]) -> None:
+    conn.executemany(
+        "INSERT OR REPLACE INTO stores (store_id, name, city, lat, lng) VALUES (?, ?, ?, ?, ?)",
+        [(s["store_id"], s["name"], s["city"], s.get("lat"), s.get("lng")) for s in stores],
+    )
+    conn.executemany(
+        "INSERT OR REPLACE INTO keywords (keyword, monthly_searches) VALUES (?, ?)",
+        [(k["keyword"], k["monthly_searches"]) for k in keywords],
+    )
+    conn.commit()
+
+
+def finished_keys(conn: sqlite3.Connection) -> set[tuple]:
+    rows = conn.execute("SELECT store_id, keyword, day, page FROM fetches WHERE status = 'ok'")
+    return {(row["store_id"], row["keyword"], row["day"], row["page"]) for row in rows}
+
+
+def save_fetch(conn: sqlite3.Connection, record: dict, products: list[dict]) -> None:
+    key = (record["store_id"], record["keyword"], record["day"], record["page"])
+    conn.execute("DELETE FROM results WHERE store_id = ? AND keyword = ? AND day = ? AND page = ?", key)
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO fetches (
+            store_id, keyword, day, page, status, http_status, body_store_id,
+            total, has_next, attempts, error, fetched_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            record["store_id"],
+            record["keyword"],
+            record["day"],
+            record["page"],
+            record["status"],
+            record["http_status"],
+            record.get("body_store_id"),
+            record.get("total"),
+            record.get("has_next"),
+            record["attempts"],
+            record.get("error"),
+            record["fetched_at"],
+        ),
+    )
+    conn.executemany(
+        """
+        INSERT INTO results (
+            store_id, body_store_id, keyword, day, page, position, product_id,
+            title, brand, price, mrp, in_stock, sponsored, store_mismatch
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                item["store_id"],
+                item["body_store_id"],
+                item["keyword"],
+                item["day"],
+                item["page"],
+                item["position"],
+                item["product_id"],
+                item["title"],
+                item["brand"],
+                item["price"],
+                item["mrp"],
+                item["in_stock"],
+                item["sponsored"],
+                item["store_mismatch"],
+            )
+            for item in products
+        ],
+    )
+    conn.commit()
