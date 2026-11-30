@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Peakfuel morning</title>
+  <style>
+    body { font-family: Georgia, serif; margin: 2rem auto; max-width: 46rem; color: #1c1917; line-height: 1.45; }
+    h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+    .muted { color: #57534e; }
+    .cards { display: flex; gap: 1rem; margin: 1rem 0; }
+    .card { border: 1px solid #d6d3d1; padding: 0.8rem 1rem; flex: 1; }
+    .num { font-size: 1.8rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; }
+    th, td { text-align: left; border-bottom: 1px solid #e7e5e4; padding: 0.35rem 0.4rem; font-size: 0.95rem; }
+    form { margin-top: 1.5rem; display: flex; gap: 0.5rem; }
+    input { flex: 1; padding: 0.5rem; }
+    pre { white-space: pre-wrap; background: #f5f5f4; padding: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>Peakfuel, yesterday</h1>
+  {% if not report %}
+    <p>No crawl is stored yet. Run the crawler, then reload this page.</p>
+  {% else %}
+    <p class="muted">{{ report.yesterday }} compared with {{ report.previous }}. Organic and sponsored are separate. A search that was not measured is left out, not counted as zero.{% if report.unknown_searches %} {{ report.unknown_searches }} first screens are unknown.{% endif %}</p>
+    <div class="cards">
+      <div class="card">
+        <div class="muted">Organic first screen</div>
+        <div class="num">{{ report.organic_share if report.organic_share is not none else "unknown" }}{% if report.organic_share is not none %}%{% endif %}</div>
+        <div class="muted">
+          {% if report.change is none %}no prior day to compare
+          {% elif report.change > 0 %}up {{ report.change }} points
+          {% elif report.change < 0 %}down {{ report.change|abs }} points
+          {% else %}flat{% endif %}
+          {% if report.organic_share_before is not none %} from {{ report.organic_share_before }}%{% endif %}
+        </div>
+      </div>
+      <div class="card">
+        <div class="muted">Sponsored first screen</div>
+        <div class="num">{{ report.sponsored_share if report.sponsored_share is not none else "unknown" }}{% if report.sponsored_share is not none %}%{% endif %}</div>
+        <div class="muted">paid slots only, weighted by monthly searches</div>
+      </div>
+    </div>
+
+    <h2>Where organic rank slipped</h2>
+    {% if report.losses %}
+      <table>
+        <tr><th>Store</th><th>Keyword</th><th>Before</th><th>After</th><th>Why</th></tr>
+        {% for loss in report.losses %}
+          <tr>
+            <td>{{ loss.store }}</td>
+            <td>{{ loss.keyword }}</td>
+            <td>{{ loss.before }}</td>
+            <td>{{ loss.after }}</td>
+            <td>{{ loss.reason }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No measured organic drop against the previous day.</p>
+    {% endif %}
+
+    <h2>Out of stock that was in stock yesterday</h2>
+    {% if report.out_of_stock %}
+      <ul>
+        {% for item in report.out_of_stock %}
+          <li>{{ item.title }} — {{ item.store }}, {{ item.keyword }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>None on the measured first screens.</p>
+    {% endif %}
+  {% endif %}
+
+  <h2>Ask</h2>
+  <form method="post" action="/ask">
+    <input name="question" value="{{ question }}" placeholder="how did we do on protein bar this week?">
+    <button type="submit">Ask</button>
+  </form>
+  {% if reply %}
+    {% if reply.model and reply.model.text %}
+      <p>{{ reply.model.text }}</p>
+      <p class="muted">OpenRouter model {{ reply.model.model }}. Scope: {{ reply.scope }}.</p>
+    {% else %}
+      <p>{{ reply.answer }}</p>
+    {% endif %}
+    <p class="muted">Counted from stored rows: {{ reply.answer }}</p>
+    {% if reply.facts %}
+      <table>
+        <tr><th>Day</th><th>Store</th><th>Keyword</th><th>Pos</th><th>Brand</th><th>Sponsored</th><th>In stock</th></tr>
+        {% for fact in reply.facts %}
+          <tr>
+            <td>{{ fact.day }}</td>
+            <td>{{ fact.store_id }}</td>
+            <td>{{ fact.keyword }}</td>
+            <td>{{ fact.position }}</td>
+            <td>{{ fact.brand }}</td>
+            <td>{{ "yes" if fact.sponsored else "no" }}</td>
+            <td>{{ "yes" if fact.in_stock else "no" }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+  {% endif %}
+  {% if note %}<p class="muted">{{ note }}</p>{% endif %}
+</body>
+</html>
